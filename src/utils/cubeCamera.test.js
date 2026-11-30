@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cubeSampleRegions, sampleCubeFace } from './cubeCamera.js'
+import { cubeSampleRegions, hasCubeGrid, sampleCubeFace } from './cubeCamera.js'
 
 test('landscape preview samples the source in unmirrored row order after vertical cropping', () => {
   const regions = cubeSampleRegions(
@@ -51,4 +51,19 @@ test('face capture returns the nine patch medians and rejects outliers', () => {
   assert.deepEqual(sampleCubeFace(video, guide, canvas), Array.from({ length: 9 }, (_, index) => [index * 10, 40, 120]))
   assert.deepEqual(calls[0], [video, 162, 162, 36, 36, 0, 0, 7, 7])
   assert.deepEqual(calls[8], [video, 402, 402, 36, 36, 56, 0, 7, 7])
+})
+
+test('grid evidence accepts a nine-cell face and rejects a uniform background', () => {
+  const size = 90
+  const data = new Uint8ClampedArray(size * size * 4)
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const seam = x === 30 || x === 60 || y === 30 || y === 60
+      const value = seam ? 20 : 180
+      const offset = (y * size + x) * 4
+      data.set([value, value, value, 255], offset)
+    }
+  }
+  assert.equal(hasCubeGrid(data, size), true)
+  assert.equal(hasCubeGrid(new Uint8ClampedArray(size * size * 4).fill(180), size), false)
 })

@@ -8,7 +8,7 @@ function cameraError(error) {
   return '摄像头无法启动，可重试或手动录入。'
 }
 
-export default function CubeCamera({ onCapture, onFrame, faceLabel }) {
+export default function CubeCamera({ onCapture, onFrame, faceLabel, checkGrid = false }) {
   const videoRef = useRef(null)
   const guideRef = useRef(null)
   const canvasRef = useRef(null)
@@ -30,7 +30,7 @@ export default function CubeCamera({ onCapture, onFrame, faceLabel }) {
 
   const readFace = () => {
     try {
-      return sampleCubeFace(videoRef.current, guideRef.current, canvasRef.current)
+      return sampleCubeFace(videoRef.current, guideRef.current, canvasRef.current, checkGrid)
     } catch {
       // A stream can stop between the capture click and reading the frame.
       return null
@@ -47,10 +47,13 @@ export default function CubeCamera({ onCapture, onFrame, faceLabel }) {
       if (document.hidden || !streamRef.current || video.readyState < 2 || video.currentTime === lastFrameTime) return
       lastFrameTime = video.currentTime
       const samples = readFace()
-      if (samples) onFrameRef.current?.(samples)
+      if (samples) {
+        if (checkGrid) onFrameRef.current?.(samples.samples, { hasGrid: samples.hasGrid })
+        else onFrameRef.current?.(samples)
+      }
     }, 180)
     return () => window.clearInterval(timer)
-  }, [shouldSample])
+  }, [shouldSample, checkGrid])
 
   const openCamera = async () => {
     setError('')

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { DEFAULT_CUBE_COLORS, FACE_ORDER, facesToFacelets, makeExampleCube, solveCubeFaces, validateCubeFaces } from '../../utils/cubeSolver'
 import { CUBE_COLORS, classifyCubeFace, sameCubeFace, verificationFaces } from '../../utils/cubeVerification'
+import { resolveCubeScanOrientation } from '../../utils/cubeScanOrientation'
 import CubeCamera from './CubeCamera'
 import CubeTurn from './CubeTurn'
 import './CubeGame.css'
@@ -8,6 +9,7 @@ import './CubeGame.css'
 const FACE_NAMES = { U: '上', R: '右', F: '前', D: '下', L: '左', B: '后' }
 const TOP_FACE = { U: 'B', R: 'U', F: 'U', D: 'F', L: 'U', B: 'U' }
 const SCAN_ORDER = ['F', 'R', 'B', 'L', 'U', 'D']
+const FACE_BY_CENTER = Object.fromEntries(FACE_ORDER.map(face => [DEFAULT_CUBE_COLORS[face], face]))
 const EMPTY_FACE = Array(9).fill(null)
 const STABLE_FRAMES = 3
 
@@ -56,7 +58,7 @@ function ScanFace({ face, draft, selected, setSelected, setDraft, onSave }) {
               }}>{detail.name}</button>
           ))}
         </div>
-        <button className="cube-primary" type="button" disabled={draft.some(color => !color)} onClick={onSave}>确认此面</button>
+        <button className="cube-primary" type="button" disabled={draft.some(color => !color)} onClick={onSave}>保存修正</button>
       </div>
     </div>
   )
@@ -64,7 +66,9 @@ function ScanFace({ face, draft, selected, setSelected, setDraft, onSave }) {
 
 export default function CubeGame() {
   const [faces, setFaces] = useState({})
-  const [face, setFace] = useState(SCAN_ORDER[0])
+  const [lastScanned, setLastScanned] = useState(null)
+  const [scanNotice, setScanNotice] = useState('等待魔方入镜')
+  const [face, setFace] = useState(null)
   const [draft, setDraft] = useState(() => EMPTY_FACE.map((_, index) => index === 4 ? DEFAULT_CUBE_COLORS.F : null))
   const [selected, setSelected] = useState(0)
   const [centerSamples, setCenterSamples] = useState({})
@@ -77,6 +81,7 @@ export default function CubeGame() {
   const [verified, setVerified] = useState(false)
   const [matchCount, setMatchCount] = useState(null)
   const checkRun = useRef({ key: '', count: 0, at: 0 })
+  const scanRun = useRef(null)
   const request = useRef(null)
 
   useEffect(() => () => request.current?.abort(), [])
@@ -92,20 +97,65 @@ export default function CubeGame() {
   const centers = plan ? Object.fromEntries(FACE_ORDER.map(name => [name, before[name][4]])) : DEFAULT_CUBE_COLORS
   const palette = useMemo(() => Object.fromEntries(FACE_ORDER.map(name => [name, CUBE_COLORS[DEFAULT_CUBE_COLORS[name]].hex])), [])
   const scanned = SCAN_ORDER.filter(name => faces[name]).length
-  const validation = useMemo(() => scanned === 6 ? validateCubeFaces(faces) : null, [faces, scanned])
+  const validation = useMemo(() => scanned === 6 ? resolveCubeScanOrientation(faces) : null, [faces, scanned])
+  const canUseCurrentOrientation = !!face && validation?.ambiguous && validateCubeFaces(faces).valid
 
-  const loadFace = (name, currentFaces = faces) => {
+  const loadFace = (name) => {
+    scanRun.current = null
     setFace(name)
-    setDraft(currentFaces[name] || EMPTY_FACE.map((_, index) => index === 4 ? DEFAULT_CUBE_COLORS[name] : null))
+    setDraft(faces[name] || EMPTY_FACE.map((_, index) => index === 4 ? DEFAULT_CUBE_COLORS[name] : null))
     setSelected(0)
     setMessage('')
   }
 
-  const capture = (samples) => {
-    // First confirm the center against the standard colors to avoid training on a wrong face.
+  const readScan = (samples, { hasGrid } = {}) => {
+    if (!hasGrid) {
+      scanRun.current = null
+      setScanNotice('等待完整九宫格入镜')
+      return
+    }
+    const center = classifyCubeFace([samples[4]])[0]
+    const detected = FACE_BY_CENTER[center]
+    if (!detected) {
+      scanRun.current = null
+      setScanNotice('中心颜色不清晰，请避开反光')
+      return
+    }
+    const label = CUBE_COLORS[center].name + '色面'
+    if (faces[detected]) {
+      scanRun.current = null
+      setScanNotice(`${label}已采集，请换一面`)
+      return
+    }
+    const calibrated = { ...centerSamples, [center]: samples[4] }
+    const colors = classifyCubeFace(samples, calibrated)
+    colors[4] = center
+    if (colors.includes(null)) {
+      scanRun.current = null
+      setScanNotice(`已识别${label}，请让九格清晰入镜`)
+      return
+    }
+    const now = performance.now()
+    const previous = scanRun.current
+    const count = previous && now - previous.at <= 650 && sameCubeFace(previous.colors, colors)
+      ? previous.count + 1
+      : 1
+    scanRun.current = { colors, count, at: now }
+    if (count < STABLE_FRAMES) {
+      setScanNotice(`正在识别${label}，请保持不动`)
+      return
+    }
+    scanRun.current = null
+    setFaces(current => current[detected] ? current : { ...current, [detected]: colors })
+    setCenterSamples(calibrated)
+    setLastScanned(detected)
+    setScanNotice(`已采集${label}`)
+  }
+
+  const captureManual = (samples) => {
     const center = classifyCubeFace([samples[4]])[0]
     if (center !== DEFAULT_CUBE_COLORS[face]) {
-      setMessage(`中心应为${CUBE_COLORS[DEFAULT_CUBE_COLORS[face]].name}色。请检查朝向、减少反光后重拍，也可手动调整色块。`)
+      setMessage(`当前选择的是${FACE_NAMES[face]}面，请让${CUBE_COLORS[DEFAULT_CUBE_COLORS[face]].name}色中心朝向镜头。`)
       return
     }
     const calibrated = { ...centerSamples, [center]: samples[4] }
@@ -114,25 +164,36 @@ export default function CubeGame() {
     setCenterSamples(calibrated)
     setDraft(colors)
     setSelected(Math.max(0, colors.indexOf(null)))
-    setMessage(colors.includes(null) ? '有格子无法确定颜色。请点选补齐，或重新采集。' : '请将九格识别结果与实体魔方逐一核对。')
+    setMessage(colors.includes(null) ? '有色块无法确定，请点选补齐后保存修正。' : '请核对九格颜色，确认后保存修正。')
   }
 
   const saveFace = () => {
-    const next = { ...faces, [face]: draft }
-    setFaces(next)
-    const following = SCAN_ORDER.find(name => !next[name])
-    if (following) loadFace(following, next)
-    else setMessage('')
+    setFaces(current => ({ ...current, [face]: draft }))
+    setLastScanned(face)
+    setMessage('')
   }
 
-  const generate = async (example = false) => {
+  const removeFace = () => {
+    setFaces(current => {
+      const next = { ...current }
+      delete next[face]
+      return next
+    })
+    if (lastScanned === face) setLastScanned(null)
+    setFace(null)
+    setScanNotice('等待重新采集')
+    setMessage('')
+  }
+
+  const generate = async (example = false, useCurrentOrientation = false) => {
     const controller = new AbortController()
     request.current?.abort()
     request.current = controller
     setSolving(true)
     setMessage('')
     try {
-      const solution = await solveCubeFaces(example ? makeExampleCube() : faces, { signal: controller.signal })
+      const input = example ? makeExampleCube() : useCurrentOrientation ? faces : validation.faces
+      const solution = await solveCubeFaces(input, { signal: controller.signal })
       if (controller.signal.aborted) return
       setIsExample(example)
       setPlan(solution)
@@ -177,15 +238,20 @@ export default function CubeGame() {
   }
 
   const scanAgain = () => {
+    scanRun.current = null
     setFaces({})
     setCenterSamples({})
+    setLastScanned(null)
     setPlan(null)
-    loadFace(SCAN_ORDER[0], {})
+    setFace(null)
+    setScanNotice('等待魔方入镜')
+    setMessage('')
   }
 
   const angle = move?.endsWith('2') ? '180°' : '90°'
   const direction = move?.endsWith('2') ? '' : move?.endsWith("'") ? '逆时针 ' : '顺时针 '
-  const canSolve = validation?.valid && draft === faces[face]
+  const canSolve = validation?.valid && (!face || draft === faces[face])
+  const scanning = !plan && !face && !solving && scanned < 6
   const showCamera = !completed && (!plan || !isExample)
   const workspaceClass = plan ? (isExample ? ' is-example' : ' is-live-lesson') : ''
 
@@ -211,23 +277,51 @@ export default function CubeGame() {
             <section className="cube-work-area">
               {!plan ? (
                 <>
-                  <nav className="cube-scan-faces" aria-label="六面采集进度">
-                    {SCAN_ORDER.map(name => (
-                      <button key={name} type="button" disabled={solving} aria-pressed={face === name}
-                        onClick={() => loadFace(name)} aria-label={`${FACE_NAMES[name]}面 ${name}，${faces[name] ? '已确认' : '待确认'}`}>
+                  <div className="cube-scan-mode" role="group" aria-label="魔方采集模式">
+                    <button className="cube-secondary" type="button" aria-pressed={!face} disabled={solving}
+                      onClick={() => { setFace(null); setMessage('') }}>自动识别</button>
+                    <button className="cube-secondary" type="button" aria-pressed={!!face} disabled={solving}
+                      onClick={() => !face && loadFace(lastScanned || SCAN_ORDER.find(name => !faces[name]) || SCAN_ORDER[0])}>手动选面</button>
+                  </div>
+                  <div className="cube-scan-faces" role="group" aria-label="六面采集进度">
+                    {SCAN_ORDER.map(name => {
+                      const content = <>
                         <ColorChip color={DEFAULT_CUBE_COLORS[name]} />
                         <span>{name} {faces[name] ? '✓' : FACE_NAMES[name]}</span>
-                      </button>
-                    ))}
-                  </nav>
-                  <h2>{FACE_NAMES[face]}面 <span>{face}</span></h2>
-                  <HoldInstruction face={face} centers={centers} />
-                  <ScanFace {...{ face, draft, selected, setSelected, setDraft, onSave: saveFace }} />
+                      </>
+                      const label = `${FACE_NAMES[name]}面 ${name}，${faces[name] ? '已采集' : '待采集'}`
+                      return face ? (
+                        <button key={name} type="button" disabled={solving} aria-pressed={face === name}
+                          onClick={() => loadFace(name)} aria-label={label}>{content}</button>
+                      ) : (
+                        <div key={name} className={faces[name] ? 'is-scanned' : ''} aria-label={label}>{content}</div>
+                      )
+                    })}
+                  </div>
+                  {face ? (
+                    <>
+                      <h2>{FACE_NAMES[face]}面 <span>{face}</span></h2>
+                      <HoldInstruction face={face} centers={centers} />
+                      <ScanFace {...{ face, draft, selected, setSelected, setDraft, onSave: saveFace }} />
+                    </>
+                  ) : lastScanned ? (
+                    <div className="cube-scan-result">
+                      <h2>最近采集 <ColorChip color={DEFAULT_CUBE_COLORS[lastScanned]} /></h2>
+                      <FaceGrid colors={faces[lastScanned]} label={`${lastScanned} 面已识别色块`} />
+                    </div>
+                  ) : null}
                   <div className="cube-solve">
-                    <span className="cube-caption">已确认 {scanned} / 6 面</span>
+                    <span className="cube-caption" aria-live="polite">已采集 {scanned} / 6 面</span>
                     <button className="cube-primary" type="button" disabled={!canSolve || solving}
                       onClick={() => generate()}>{solving ? '正在计算复原步骤…' : '生成复原步骤'}</button>
+                    {canUseCurrentOrientation && (
+                      <button className="cube-secondary" type="button" disabled={solving || draft !== faces[face]}
+                        onClick={() => generate(false, true)}>按当前朝向求解</button>
+                    )}
                   </div>
+                  {face && faces[face] && (
+                    <button className="cube-secondary cube-rescan-face" type="button" disabled={solving} onClick={removeFace}>转为自动重扫</button>
+                  )}
                   <p className="cube-status" role="status">{message || (validation && !validation.valid ? validation.message : '')}</p>
                 </>
               ) : (
@@ -248,7 +342,7 @@ export default function CubeGame() {
             {showCamera && (
               <section className="cube-work-area cube-camera-area">
                 <h2>{plan ? '实时校验' : '摄像头采集'}</h2>
-                <p className="cube-hold">{plan ? '转完后只调整整颗魔方的朝向。' : '将当前面垂直对准九宫格，让每格中心落在小框内。'}</p>
+                <p className="cube-hold">{plan ? '转完后只调整整颗魔方的朝向。' : face ? `手动采集${FACE_NAMES[face]}面，确认后保存修正。` : '任选一面正对九宫格，让九格中心落入小框。'}</p>
                 {plan && (
                   <div className="cube-check">
                     {verified ? <p className="cube-success" role="status">本步校验通过</p> : (
@@ -266,14 +360,18 @@ export default function CubeGame() {
                     )}
                   </div>
                 )}
-                <CubeCamera faceLabel={plan ? checkFace + ' 面' : face + ' 面'}
-                  onCapture={!plan && !solving ? capture : undefined}
-                  onFrame={plan && !verified ? readCheck : undefined} />
+                <CubeCamera faceLabel={(plan ? checkFace : face) ? `${plan ? checkFace : face} 面` : undefined}
+                  checkGrid={scanning}
+                  onCapture={!plan && face && !solving ? captureManual : undefined}
+                  onFrame={plan ? (!verified ? readCheck : undefined) : scanning ? readScan : undefined} />
+                {!plan && <p className="cube-status" role="status">{
+                  scanned === 6 ? '六面采集完成' : face ? '自动采集已暂停' : scanNotice
+                }</p>}
               </section>
             )}
           </div>
         )}
-        {!plan && <p className="cube-note">标准配色为白上、绿前、红右。确认一面后只转整颗魔方，采集期间保持色块排列不变。</p>}
+        {!plan && <p className="cube-note">采集时只转动整颗魔方，保持色块排列不变。</p>}
       </div>
     </main>
   )

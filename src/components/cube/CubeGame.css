@@ -63,7 +63,7 @@
   gap: 5px;
   margin-bottom: 18px;
 }
-.cube-scan-faces button {
+.cube-scan-faces > * {
   min-width: 0;
   min-height: 54px;
   display: grid;
@@ -76,9 +76,16 @@
   color: var(--cube-muted);
   font: inherit;
   font-size: 12px;
-  cursor: pointer;
 }
+.cube-scan-faces button { cursor: pointer; }
 .cube-scan-faces button[aria-pressed="true"] { border-color: var(--cube-accent); background: #2c4b3f; }
+.cube-scan-faces > div.is-scanned { border-color: #6aa98b; color: var(--cube-ink); }
+.cube-scan-result { display: grid; grid-template-columns: minmax(120px, 178px) 1fr; gap: 14px; align-items: center; }
+.cube-scan-result h2 { font-size: 18px; }
+.cube-scan-mode { display: inline-flex; gap: 3px; padding: 3px; margin-bottom: 12px; border: 1px solid var(--cube-line); border-radius: 8px; }
+.cube-scan-mode button { border-color: transparent; }
+.cube-scan-mode button[aria-pressed="true"] { background: var(--cube-accent); color: #143126; }
+.cube-rescan-face { margin-top: 10px; }
 .cube-scan-editor { display: grid; grid-template-columns: minmax(120px, 178px) 1fr; gap: 14px; align-items: start; }
 .cube-edit-controls { display: grid; gap: 10px; justify-items: start; }
 .cube-face-grid {
