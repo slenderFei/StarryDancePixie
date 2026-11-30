@@ -1,0 +1,112 @@
+.cube-camera { min-inline-size: 0; }
+
+.cube-camera-preview {
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid #405252;
+  border-radius: 8px;
+  background: #151f20;
+  color: #f3fffb;
+}
+
+.cube-camera-preview video {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  transform: none;
+  visibility: hidden;
+}
+
+.cube-camera-preview.is-live video { visibility: visible; }
+
+.cube-camera-guide {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  block-size: 70%;
+  max-block-size: 280px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  outline: 2px solid #93e6c9;
+  outline-offset: -1px;
+  box-shadow: 0 0 0 100vmax rgb(8 17 19 / 42%);
+  pointer-events: none;
+}
+
+.cube-camera-guide span {
+  position: relative;
+  outline: 1px solid rgb(214 255 239 / 52%);
+  outline-offset: -1px;
+}
+
+.cube-camera-guide span::after {
+  content: '';
+  position: absolute;
+  inset: 35%;
+  border: 1px solid rgb(239 255 249 / 80%);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(10 22 22 / 42%);
+}
+
+.cube-camera-preview:not(.is-live) .cube-camera-guide { opacity: 0.25; }
+
+.cube-camera-idle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+.cube-camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 10px;
+}
+
+.cube-camera-primary,
+.cube-camera-close {
+  min-block-size: 44px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cube-camera-primary {
+  background: #a5ebcd;
+  color: #102e23;
+}
+
+.cube-camera-primary:hover { background: #bef6df; }
+
+.cube-camera-close {
+  background: transparent;
+  border-color: #748584;
+  color: inherit;
+}
+
+.cube-camera-close:hover { border-color: #9cbdaf; }
+
+.cube-camera button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.cube-camera-error {
+  margin: 10px 0 0;
+  color: #ffaaa0;
+  font-size: 14px;
+  line-height: 1.5;
+}

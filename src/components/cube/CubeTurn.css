@@ -1,0 +1,71 @@
+.cube-turn {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+
+.cube-turn-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(220px, 36vh, 380px);
+}
+
+.cube-turn-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.cube-turn-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cube-turn-flat {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(190px, 70%);
+  aspect-ratio: 1;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 8px;
+  background: #151a24;
+}
+
+.cube-turn-flat i {
+  border-radius: 5px;
+}
+
+.cube-turn-replay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 120px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cube-turn-replay:hover {
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.cube-turn-replay:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.cube-turn-replay span {
+  font-size: 20px;
+  line-height: 1;
+}

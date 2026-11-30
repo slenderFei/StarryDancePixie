@@ -13,6 +13,7 @@ function modeTitle(playMode, arcadeVersus) {
   if (playMode === 'gnm') return '◉ GNM Head · 表情挑战'
   if (playMode === 'herb') return '🌿 识别中草药村'
   if (playMode === 'catwarrior') return '🐾 猫武士 · 月影巡林'
+  if (playMode === 'cube') return '三阶魔方'
   return '星光词汇挑战'
 }
 
@@ -402,7 +403,7 @@ function GameUI({ session, onOpenAdmin, onSessionChange }) {
 
   if (inClassic || gameState === 'arcade_playing') {
     return (
-      <div className="game-ui in-game">
+      <div className={`game-ui in-game${playMode === 'cube' ? ' cube-game-topbar' : ''}`}>
         <div className="top-bar">
           <div className="game-title">
             <span className="title-icon">✨</span>

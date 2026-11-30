@@ -90,6 +90,15 @@ function LoadingScreen() {
         <div className="mode-section">
           <h2 className="mode-heading">选一个游戏模式</h2>
           <div className="mode-cards">
+            <div className="mode-card arcade-versus-slot ready">
+              <span className="mode-icon" aria-hidden="true">🧩</span>
+              <span className="mode-title">三阶魔方 · AI-SOP</span>
+              <span className="mode-desc">用摄像头记录六面，观看每一步 3D 转动，并实时校验实体魔方。</span>
+              <div className="versus-actions">
+                <button type="button" className="mode-sub-btn accent" onClick={() => startGame({ mode: 'cube' })}>开始魔方教学</button>
+              </div>
+            </div>
+
             <button
               type="button"
               className={`mode-card ${cameraReady ? 'ready' : ''}`}

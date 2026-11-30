@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { cubeSampleRegions, sampleCubeFace } from './cubeCamera.js'
+
+test('landscape preview samples the source in unmirrored row order after vertical cropping', () => {
+  const regions = cubeSampleRegions(
+    { width: 640, height: 480 },
+    { left: 20, top: 30, width: 320, height: 180 },
+    { left: 150, top: 90, width: 60, height: 60 },
+  )
+  assert.deepEqual(regions[0], [274, 194, 12])
+  assert.deepEqual(regions[4], [314, 234, 12])
+  assert.deepEqual(regions[8], [354, 274, 12])
+})
+
+test('portrait preview accounts for horizontal cropping', () => {
+  const regions = cubeSampleRegions(
+    { width: 640, height: 480 },
+    { left: 10, top: 20, width: 180, height: 240 },
+    { left: 55, top: 95, width: 90, height: 90 },
+  )
+  assert.deepEqual(regions[0], [251, 171, 18])
+  assert.deepEqual(regions[4], [311, 231, 18])
+  assert.deepEqual(regions[8], [371, 291, 18])
+})
+
+test('face capture returns the nine patch medians and rejects outliers', () => {
+  const width = 63
+  const data = new Uint8ClampedArray(width * 7 * 4)
+  const calls = []
+  const video = {
+    videoWidth: 600,
+    videoHeight: 600,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 300 }),
+  }
+  const guide = { getBoundingClientRect: () => ({ left: 60, top: 60, width: 180, height: 180 }) }
+  const canvas = {
+    getContext: () => ({
+      drawImage: (...args) => calls.push(args),
+      getImageData: () => ({ data }),
+    }),
+  }
+  for (let y = 0; y < 7; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const cell = Math.floor(x / 7)
+      const color = y < 2 ? [255, 255, 255] : [cell * 10, 40, 120]
+      data.set(color, (y * width + x) * 4)
+    }
+  }
+
+  assert.deepEqual(sampleCubeFace(video, guide, canvas), Array.from({ length: 9 }, (_, index) => [index * 10, 40, 120]))
+  assert.deepEqual(calls[0], [video, 162, 162, 36, 36, 0, 0, 7, 7])
+  assert.deepEqual(calls[8], [video, 402, 402, 36, 36, 56, 0, 7, 7])
+})

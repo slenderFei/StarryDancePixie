@@ -4,6 +4,9 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: './',
+  optimizeDeps: {
+    include: ['cubejs', 'cubejs/lib/solve.js'],
+  },
   build: {
     rollupOptions: {
       output: {

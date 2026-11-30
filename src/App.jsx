@@ -19,6 +19,7 @@ const PlatformerOverlay = lazy(() => import('./components/platformer/PlatformerO
 const GNMHeadOverlay = lazy(() => import('./components/GNMHeadOverlay'))
 const HerbVillageOverlay = lazy(() => import('./components/HerbVillageOverlay'))
 const CatWarriorOverlay = lazy(() => import('./components/CatWarriorOverlay'))
+const CubeGame = lazy(() => import('./components/cube/CubeGame'))
 
 function App() {
   const gameState = useGameStore((s) => s.gameState)
@@ -44,7 +45,8 @@ function App() {
       playMode === 'platformer' ||
       playMode === 'gnm' ||
       playMode === 'herb' ||
-      playMode === 'catwarrior')
+      playMode === 'catwarrior' ||
+      playMode === 'cube')
   const shouldRenderCanvas = isPlaying && !hideCanvasForArcade
   
   // 初始化语音合成（某些浏览器需要）
@@ -112,7 +114,7 @@ function App() {
       )}
       
       {/* MediaPipe 摄像头与骨架 */}
-      {playMode !== 'fruit' && (
+      {playMode !== 'fruit' && playMode !== 'cube' && (
         <Suspense fallback={null}>
           <PoseDetector />
         </Suspense>
@@ -161,6 +163,12 @@ function App() {
         </Suspense>
       )}
 
+      {isArcadePlaying && playMode === 'cube' && (
+        <Suspense fallback={null}>
+          <CubeGame />
+        </Suspense>
+      )}
+
       {/* 游戏 UI */}
       {playMode !== 'fruit' && (
         <GameUI
@@ -181,7 +189,7 @@ function App() {
       )}
       
       {/* 背景音乐播放器 */}
-      {isPlaying && playMode !== 'gnm' && playMode !== 'fruit' && <BackgroundMusic />}
+      {isPlaying && playMode !== 'gnm' && playMode !== 'fruit' && playMode !== 'cube' && <BackgroundMusic />}
       
       {/* 加载屏幕 */}
       {gameState === 'idle' && <LoadingScreen />}
