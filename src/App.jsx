@@ -37,6 +37,7 @@ function App() {
     gameState === 'action_success'
   const isArcadePlaying = gameState === 'arcade_playing'
   const isPlaying = isClassicPlaying || isArcadePlaying
+  const isCubeMode = playMode === 'cube' || playMode === 'cube-online'
   const hideCanvasForArcade =
     isArcadePlaying &&
     (playMode === 'balloon' ||
@@ -46,7 +47,7 @@ function App() {
       playMode === 'gnm' ||
       playMode === 'herb' ||
       playMode === 'catwarrior' ||
-      playMode === 'cube')
+      isCubeMode)
   const shouldRenderCanvas = isPlaying && !hideCanvasForArcade
   
   // 初始化语音合成（某些浏览器需要）
@@ -114,7 +115,7 @@ function App() {
       )}
       
       {/* MediaPipe 摄像头与骨架 */}
-      {playMode !== 'fruit' && playMode !== 'cube' && (
+      {playMode !== 'fruit' && !isCubeMode && (
         <Suspense fallback={null}>
           <PoseDetector />
         </Suspense>
@@ -163,9 +164,9 @@ function App() {
         </Suspense>
       )}
 
-      {isArcadePlaying && playMode === 'cube' && (
+      {isArcadePlaying && isCubeMode && (
         <Suspense fallback={null}>
-          <CubeGame />
+          <CubeGame key={playMode} startOnline={playMode === 'cube-online'} />
         </Suspense>
       )}
 
@@ -189,7 +190,7 @@ function App() {
       )}
       
       {/* 背景音乐播放器 */}
-      {isPlaying && playMode !== 'gnm' && playMode !== 'fruit' && playMode !== 'cube' && <BackgroundMusic />}
+      {isPlaying && playMode !== 'gnm' && playMode !== 'fruit' && !isCubeMode && <BackgroundMusic />}
       
       {/* 加载屏幕 */}
       {gameState === 'idle' && <LoadingScreen />}

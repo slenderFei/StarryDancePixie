@@ -8,7 +8,9 @@ function cameraError(error) {
   return '摄像头无法启动，可重试或手动录入。'
 }
 
-export default function CubeCamera({ onCapture, onFrame, faceLabel, checkGrid = false }) {
+export default function CubeCamera({
+  onCapture, onFrame, faceLabel, checkGrid = false, checkStickers = false, previewColors, capturing = 0,
+}) {
   const videoRef = useRef(null)
   const guideRef = useRef(null)
   const canvasRef = useRef(null)
@@ -28,9 +30,9 @@ export default function CubeCamera({ onCapture, onFrame, faceLabel, checkGrid = 
 
   useEffect(() => releaseCamera, [releaseCamera])
 
-  const readFace = () => {
+  const readFace = (options) => {
     try {
-      return sampleCubeFace(videoRef.current, guideRef.current, canvasRef.current, checkGrid)
+      return sampleCubeFace(videoRef.current, guideRef.current, canvasRef.current, options)
     } catch {
       // A stream can stop between the capture click and reading the frame.
       return null
@@ -46,14 +48,17 @@ export default function CubeCamera({ onCapture, onFrame, faceLabel, checkGrid = 
       const video = videoRef.current
       if (document.hidden || !streamRef.current || video.readyState < 2 || video.currentTime === lastFrameTime) return
       lastFrameTime = video.currentTime
-      const samples = readFace()
-      if (samples) {
-        if (checkGrid) onFrameRef.current?.(samples.samples, { hasGrid: samples.hasGrid })
-        else onFrameRef.current?.(samples)
+      const frame = readFace({ checkGrid, checkStickers })
+      if (!frame) return
+      if (checkGrid || checkStickers) {
+        const { samples, ...quality } = frame
+        onFrameRef.current?.(samples, quality)
+      } else {
+        onFrameRef.current?.(frame)
       }
     }, 180)
     return () => window.clearInterval(timer)
-  }, [shouldSample, checkGrid])
+  }, [shouldSample, checkGrid, checkStickers])
 
   const openCamera = async () => {
     setError('')
@@ -110,7 +115,16 @@ export default function CubeCamera({ onCapture, onFrame, faceLabel, checkGrid = 
       <div className={`cube-camera-preview ${status === 'ready' ? 'is-live' : ''}`}>
         <video ref={videoRef} muted playsInline aria-label="实时摄像头画面" />
         <div className="cube-camera-guide" ref={guideRef} aria-hidden="true">
-          {Array.from({ length: 9 }, (_, index) => <span key={index} />)}
+          {Array.from({ length: 9 }, (_, index) => (
+            <span key={index}>
+              {status === 'ready' && previewColors?.[index] && (
+                <i style={{ backgroundColor: previewColors[index] }} />
+              )}
+            </span>
+          ))}
+          {status === 'ready' && capturing > 0 && (
+            <div className="cube-camera-progress" style={{ '--cube-capture-progress': Math.min(1, capturing) }} />
+          )}
         </div>
         {status !== 'ready' && (
           <div className="cube-camera-idle">

@@ -23,6 +23,19 @@
   height: 100%;
 }
 
+.cube-turn-canvas.is-orbitable {
+  cursor: grab;
+}
+
+.cube-turn-canvas.is-orbitable:active {
+  cursor: grabbing;
+}
+
+.cube-turn-canvas.is-orbitable:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
 .cube-turn-flat {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -38,14 +51,58 @@
   border-radius: 5px;
 }
 
-.cube-turn-replay {
+.cube-turn-net {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: min(252px, 96%);
+}
+
+.cube-turn-net .cube-turn-flat {
+  position: relative;
+  width: 100%;
+  gap: 3px;
+  padding: 3px;
+}
+
+.cube-turn-net .cube-turn-flat:first-child,
+.cube-turn-net .cube-turn-flat:last-child {
+  grid-column: 2;
+}
+
+.cube-turn-net .cube-turn-flat:nth-child(2) {
+  grid-column: 1;
+}
+
+.cube-turn-net span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #14141b;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cube-turn-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.cube-turn-speeds {
+  display: flex;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+
+.cube-turn-replay,
+.cube-turn-speeds button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-width: 120px;
   min-height: 44px;
-  padding: 0 12px;
   border: 1px solid currentColor;
   border-radius: 8px;
   background: transparent;
@@ -56,11 +113,34 @@
   cursor: pointer;
 }
 
-.cube-turn-replay:hover {
+.cube-turn-replay {
+  padding-inline: 12px;
+}
+
+.cube-turn-replay-icon,
+.cube-turn-speeds button {
+  width: 44px;
+  padding: 0;
+}
+
+.cube-turn-speeds button {
+  border: 0;
+  border-radius: 7px;
+}
+
+.cube-turn-speeds button[aria-pressed="true"] {
+  background: #fff0b7;
+  color: #242418;
+}
+
+.cube-turn-replay:hover,
+.cube-turn-speeds button:not([aria-pressed="true"]):hover {
   background: rgba(127, 127, 127, 0.14);
 }
 
-.cube-turn-replay:focus-visible {
+.cube-turn-replay:focus-visible,
+.cube-turn-speeds button:focus-visible {
+  z-index: 1;
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }

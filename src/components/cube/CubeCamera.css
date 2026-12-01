@@ -56,6 +56,35 @@
   box-shadow: 0 0 0 1px rgb(10 22 22 / 42%);
 }
 
+.cube-camera-guide span i {
+  position: absolute;
+  inset: 8% 8% auto auto;
+  width: clamp(6px, 18%, 13px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(239 255 249 / 80%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(10 22 22 / 64%);
+}
+
+.cube-camera-progress {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #151f20;
+}
+
+.cube-camera-progress::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #a5ebcd;
+  transform: scaleX(var(--cube-capture-progress));
+  transform-origin: left;
+}
+
 .cube-camera-preview:not(.is-live) .cube-camera-guide { opacity: 0.25; }
 
 .cube-camera-idle {

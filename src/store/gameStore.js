@@ -23,6 +23,7 @@ const ARCADE_ROUND_SIZE_BY_MODE = {
   herb: 0,
   catwarrior: 0,
   cube: 0,
+  'cube-online': 0,
 }
 
 let latestPose = null
@@ -54,7 +55,7 @@ const useGameStore = create((set, get) => ({
   gameState: 'idle',
   roundId: 0,
 
-  /** classic | balloon | fruit | rope | platformer | gnm | herb | catwarrior | cube */
+  /** classic | balloon | fruit | rope | platformer | gnm | herb | catwarrior | cube | cube-online */
   playMode: 'classic',
 
   /** 体感街机对战：双人时左手侧计 P1、右手侧计 P2（单人摄像头） */
@@ -98,13 +99,13 @@ const useGameStore = create((set, get) => ({
           : { width: 0, height: 0 },
     }),
 
-  /** @param {{ mode?: 'classic'|'balloon'|'fruit'|'rope'|'platformer'|'gnm'|'herb'|'catwarrior'|'cube', versus?: boolean, fruitVersus?: boolean }} [options] — fruitVersus 兼容旧参数，等同 versus */
+  /** @param {{ mode?: 'classic'|'balloon'|'fruit'|'rope'|'platformer'|'gnm'|'herb'|'catwarrior'|'cube'|'cube-online', versus?: boolean, fruitVersus?: boolean }} [options] — fruitVersus 兼容旧参数，等同 versus */
   startGame: (options = {}) => {
     clearGameTimers()
     const mode = options.mode ?? 'classic'
     const requestedVersus = !!(options.versus ?? options.fruitVersus)
     const arcadeVersus =
-      mode === 'fruit' || mode === 'rope' || mode === 'platformer' || mode === 'gnm' || mode === 'herb' || mode === 'catwarrior' || mode === 'cube'
+      mode === 'fruit' || mode === 'rope' || mode === 'platformer' || mode === 'gnm' || mode === 'herb' || mode === 'catwarrior' || mode === 'cube' || mode === 'cube-online'
         ? false
         : requestedVersus
 

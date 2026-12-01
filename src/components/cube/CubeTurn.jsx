@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import './CubeTurn.css'
 
@@ -24,6 +25,7 @@ const FACE_VECTORS = {
 }
 const TURN_DURATION = 800
 const TURN_LEAD_IN = 420
+const ORBIT_KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 function makeScene() {
   const scene = new THREE.Scene()
@@ -34,7 +36,7 @@ function makeScene() {
   return scene
 }
 
-function makeCube(facelets, palette, activeFace, scene) {
+function makeCube(facelets, palette, activeFace, scene, highlightLayer) {
   const axis = new THREE.Vector3(...FACE_VECTORS[activeFace].normal)
   const body = new RoundedBoxGeometry(0.97, 0.97, 0.97, 2, 0.085)
   const sticker = new RoundedBoxGeometry(0.84, 0.84, 0.034, 2, 0.016)
@@ -55,7 +57,7 @@ function makeCube(facelets, palette, activeFace, scene) {
         if (x === 0 && y === 0 && z === 0) continue
         const position = new THREE.Vector3(x, y, z)
         const inLayer = position.dot(axis) === 1
-        const piece = new THREE.Mesh(body, inLayer ? layerMaterial : bodyMaterial)
+        const piece = new THREE.Mesh(body, inLayer && highlightLayer ? layerMaterial : bodyMaterial)
         piece.position.copy(position)
         pieces.set(position.toArray().join(','), piece)
         if (inLayer) layer.add(piece)
@@ -113,14 +115,16 @@ function faceSnapshot(facelets, face, turns) {
   return squares
 }
 
-export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE }) {
+export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE, interactive = false, onTurnEnd }) {
   const hostRef = useRef(null)
   const graphicsRef = useRef(null)
+  const onTurnEndRef = useRef(onTurnEnd)
   const [unavailable, setUnavailable] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const [replay, setReplay] = useState(0)
+  const [playbackSpeed, setPlaybackSpeed] = useState(1)
   const [snapshot, setSnapshot] = useState(null)
   const paletteKey = FACE_ORDER.split('').map((face) => palette[face] || DEFAULT_PALETTE[face]).join('|')
   const colors = useMemo(() => Object.fromEntries(paletteKey.split('|').map((color, index) => [
@@ -129,6 +133,10 @@ export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE }) 
   const activeFace = FACE_VECTORS[move?.[0]] ? move[0] : 'F'
   const viewingAfter = snapshot?.facelets === facelets && snapshot?.move === move && snapshot?.after
   const angle = turnRadians(move)
+
+  useEffect(() => {
+    onTurnEndRef.current = onTurnEnd
+  }, [onTurnEnd])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -152,6 +160,17 @@ export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE }) 
     const scene = makeScene()
     const camera = new THREE.OrthographicCamera(-3, 3, 3, -3, 0.1, 30)
     const draw = () => renderer.render(scene, camera)
+    let orbit
+    if (interactive) {
+      camera.position.set(3.2, 2.85, 7.5)
+      orbit = new OrbitControls(camera, renderer.domElement)
+      orbit.enablePan = false
+      orbit.enableZoom = false
+      orbit.minPolarAngle = 0.12
+      orbit.maxPolarAngle = Math.PI - 0.12
+      orbit.addEventListener('change', draw)
+      orbit.update()
+    }
     const resize = () => {
       const { clientWidth: width, clientHeight: height } = host
       if (!width || !height) return
@@ -169,42 +188,56 @@ export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE }) 
     resizeObserver.observe(host)
     const onContextLost = () => setUnavailable(true)
     renderer.domElement.addEventListener('webglcontextlost', onContextLost)
-    graphicsRef.current = { scene, camera, draw }
+    graphicsRef.current = { scene, camera, draw, orbit }
+    setUnavailable(false)
     resize()
     return () => {
       graphicsRef.current = null
       resizeObserver.disconnect()
+      orbit?.dispose()
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [])
+  }, [interactive])
 
   useEffect(() => {
     const graphics = graphicsRef.current
-    if (!graphics || unavailable) return undefined
+    const finishTurn = () => {
+      if (interactive && angle) onTurnEndRef.current?.()
+    }
+    if (!graphics || unavailable) {
+      if (!interactive || !angle) return undefined
+      const frame = requestAnimationFrame(finishTurn)
+      return () => cancelAnimationFrame(frame)
+    }
     const { scene, camera, draw } = graphics
-    const { normal, right, up } = FACE_VECTORS[activeFace]
-    camera.position.set(...normal).multiplyScalar(7.5)
-      .addScaledVector(new THREE.Vector3(...right), 3.2)
-      .addScaledVector(new THREE.Vector3(...up), 2.85)
-    camera.up.set(...up)
-    camera.lookAt(0, 0, 0)
+    if (!interactive) {
+      const { normal, right, up } = FACE_VECTORS[activeFace]
+      camera.position.set(...normal).multiplyScalar(7.5)
+        .addScaledVector(new THREE.Vector3(...right), 3.2)
+        .addScaledVector(new THREE.Vector3(...up), 2.85)
+      camera.up.set(...up)
+      camera.lookAt(0, 0, 0)
+    }
 
-    const { layer, axis, dispose } = makeCube(facelets, colors, activeFace, scene)
+    const { layer, axis, dispose } = makeCube(facelets, colors, activeFace, scene, !interactive)
     let frame
     if (!angle || reducedMotion) {
-      layer.setRotationFromAxisAngle(axis, viewingAfter ? angle : 0)
+      layer.setRotationFromAxisAngle(axis, viewingAfter || interactive ? angle : 0)
       draw()
+      if (interactive && angle) frame = requestAnimationFrame(finishTurn)
     } else {
-      const start = performance.now() + TURN_LEAD_IN
+      const start = performance.now() + (interactive ? 0 : TURN_LEAD_IN)
+      const duration = interactive ? (Math.abs(angle) === Math.PI ? 400 : 300) : TURN_DURATION / playbackSpeed
       const advance = (now) => {
-        const progress = Math.min(1, Math.max(0, (now - start) / TURN_DURATION))
+        const progress = Math.min(1, Math.max(0, (now - start) / duration))
         const eased = progress * progress * (3 - 2 * progress)
         layer.setRotationFromAxisAngle(axis, angle * eased)
         draw()
         if (progress < 1) frame = requestAnimationFrame(advance)
+        else finishTurn()
       }
       draw()
       frame = requestAnimationFrame(advance)
@@ -213,7 +246,7 @@ export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE }) 
       cancelAnimationFrame(frame)
       dispose()
     }
-  }, [activeFace, angle, colors, facelets, reducedMotion, replay, unavailable, viewingAfter])
+  }, [activeFace, angle, colors, facelets, interactive, playbackSpeed, reducedMotion, replay, unavailable, viewingAfter])
 
   const staticPreview = reducedMotion || unavailable
   const turns = viewingAfter ? (angle === Math.PI / 2 ? 3 : Math.round(-angle / (Math.PI / 2))) : 0
@@ -221,16 +254,42 @@ export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE }) 
     if (staticPreview) setSnapshot({ facelets, move, after: !viewingAfter })
     else setReplay((value) => value + 1)
   }
+  const orbitWithKeys = (event) => {
+    const { orbit, camera } = graphicsRef.current || {}
+    const direction = ORBIT_KEYS[event.key]
+    if (!orbit || !direction) return
+    event.preventDefault()
+    const spherical = new THREE.Spherical().setFromVector3(camera.position)
+    spherical.theta += direction[0] * 0.22
+    spherical.phi += direction[1] * 0.22
+    camera.position.setFromSpherical(spherical)
+    orbit.update()
+  }
 
   return (
     <div className="cube-turn">
       <div
         className="cube-turn-stage"
-        role="img"
-        aria-label={move ? `魔方 ${move} 转动演示` : '三阶魔方'}
+        role={interactive ? undefined : 'img'}
+        aria-label={!interactive ? (move ? `魔方 ${move} 转动演示` : '三阶魔方') : undefined}
       >
-        <div className="cube-turn-canvas" ref={hostRef} hidden={unavailable} />
-        {unavailable && (
+        <div className={`cube-turn-canvas${interactive ? ' is-orbitable' : ''}`} ref={hostRef} hidden={unavailable}
+          tabIndex={interactive && !unavailable ? 0 : undefined}
+          role={interactive ? 'group' : undefined}
+          aria-label={interactive ? '魔方视角，使用方向键旋转' : undefined}
+          onKeyDown={interactive ? orbitWithKeys : undefined} />
+        {unavailable && interactive ? (
+          <div className="cube-turn-net">
+            {[...'ULFRBD'].map((face) => (
+              <div className="cube-turn-flat" key={face} aria-label={`${face} 面`}>
+                {faceSnapshot(facelets, face, 0).map((color, index) => (
+                  <i key={index} style={{ backgroundColor: colors[color] }} />
+                ))}
+                <span>{face}</span>
+              </div>
+            ))}
+          </div>
+        ) : unavailable && (
           <div className="cube-turn-flat" aria-hidden="true">
             {faceSnapshot(facelets, activeFace, turns).map((color, index) => (
               <i key={index} style={{ backgroundColor: colors[color] }} />
@@ -238,11 +297,27 @@ export default function CubeTurn({ facelets, move, palette = DEFAULT_PALETTE }) 
           </div>
         )}
       </div>
-      {move && (
-        <button type="button" className="cube-turn-replay" onClick={play}>
-          <span aria-hidden="true">↻</span>
-          {staticPreview ? (viewingAfter ? '查看转动前' : '查看转动后') : '重播转动'}
-        </button>
+      {move && !interactive && (
+        <div className="cube-turn-controls">
+          {!staticPreview && (
+            <div className="cube-turn-speeds" role="group" aria-label="演示速度">
+              {[0.5, 1].map((speed) => (
+                <button key={speed} type="button" aria-pressed={playbackSpeed === speed}
+                  onClick={() => setPlaybackSpeed(speed)}>{speed}×</button>
+              ))}
+            </div>
+          )}
+          {staticPreview ? (
+            <button type="button" className="cube-turn-replay" onClick={play}>
+              {viewingAfter ? '查看转动前' : '查看转动后'}
+            </button>
+          ) : (
+            <button type="button" className="cube-turn-replay cube-turn-replay-icon"
+              aria-label="重播转动" title="重播转动" onClick={play}>
+              <span aria-hidden="true">↻</span>
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

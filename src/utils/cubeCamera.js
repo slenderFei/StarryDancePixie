@@ -1,6 +1,8 @@
 const SAMPLE_SIZE = 7
 const GRID_SAMPLE_SIZE = 90
 const EDGE_THRESHOLD = 26
+const STICKER_CHANNEL_TOLERANCE = 42
+const MIN_STICKER_INLIERS = Math.ceil(SAMPLE_SIZE ** 2 * 0.8)
 
 function projectGuide(frame, preview, guide) {
   const scale = Math.max(preview.width / frame.width, preview.height / frame.height)
@@ -63,7 +65,20 @@ export function hasCubeGrid(data, size) {
   return true
 }
 
-export function sampleCubeFace(video, guide, canvas, checkGrid = false) {
+function isConsistentSticker(data, stripWidth, cellIndex, median) {
+  let inliers = 0
+  for (let y = 0; y < SAMPLE_SIZE; y += 1) {
+    for (let x = 0; x < SAMPLE_SIZE; x += 1) {
+      const pixel = (y * stripWidth + cellIndex * SAMPLE_SIZE + x) * 4
+      if (median.every((channel, offset) => Math.abs(data[pixel + offset] - channel) <= STICKER_CHANNEL_TOLERANCE)) {
+        inliers += 1
+      }
+    }
+  }
+  return inliers >= MIN_STICKER_INLIERS
+}
+
+export function sampleCubeFace(video, guide, canvas, { checkGrid = false, checkStickers = false } = {}) {
   const frame = { width: video.videoWidth, height: video.videoHeight }
   const preview = video.getBoundingClientRect()
   if (!frame.width || !frame.height || !preview.width || !preview.height) return null
@@ -94,10 +109,16 @@ export function sampleCubeFace(video, guide, canvas, checkGrid = false) {
     }
     return channels.map((channel) => channel.sort((a, b) => a - b)[Math.floor(channel.length / 2)])
   })
-  if (!checkGrid) return samples
+  if (!checkGrid && !checkStickers) return samples
 
-  const { left, top, width, height } = projected
-  ctx.drawImage(video, left, top, width, height, stripWidth, 0, GRID_SAMPLE_SIZE, GRID_SAMPLE_SIZE)
-  const grid = ctx.getImageData(stripWidth, 0, GRID_SAMPLE_SIZE, GRID_SAMPLE_SIZE)
-  return { samples, hasGrid: hasCubeGrid(grid.data, GRID_SAMPLE_SIZE) }
+  const scan = { samples }
+  // Most pixels should agree with the median. A few specular pixels can be ignored.
+  if (checkStickers) scan.trusted = samples.map((median, index) => isConsistentSticker(data, stripWidth, index, median))
+  if (checkGrid) {
+    const { left, top, width, height } = projected
+    ctx.drawImage(video, left, top, width, height, stripWidth, 0, GRID_SAMPLE_SIZE, GRID_SAMPLE_SIZE)
+    const grid = ctx.getImageData(stripWidth, 0, GRID_SAMPLE_SIZE, GRID_SAMPLE_SIZE)
+    scan.hasGrid = hasCubeGrid(grid.data, GRID_SAMPLE_SIZE)
+  }
+  return scan
 }

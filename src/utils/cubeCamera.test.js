@@ -53,6 +53,35 @@ test('face capture returns the nine patch medians and rejects outliers', () => {
   assert.deepEqual(calls[8], [video, 402, 402, 36, 36, 56, 0, 7, 7])
 })
 
+test('live sticker sampling flags a mixed patch and tolerates isolated glare', () => {
+  const width = 63
+  const data = new Uint8ClampedArray(width * 7 * 4)
+  const sticker = [241, 126, 38]
+  const flatFrame = { left: 0, top: 0, width: 300, height: 300 }
+  const video = { videoWidth: 600, videoHeight: 600, getBoundingClientRect: () => flatFrame }
+  const guide = { getBoundingClientRect: () => flatFrame }
+  const blankGrid = new Uint8ClampedArray(90 * 90 * 4)
+  const canvas = {
+    getContext: () => ({
+      drawImage() {},
+      getImageData: (left) => ({ data: left === 0 ? data : blankGrid }),
+    }),
+  }
+  for (let y = 0; y < 7; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const glare = x === 7 && y < 3
+      const finger = x >= 14 && x < 21 && y < 3
+      const color = glare ? [255, 255, 255] : finger ? [184, 144, 121] : sticker
+      data.set([...color, 255], (y * width + x) * 4)
+    }
+  }
+
+  const result = sampleCubeFace(video, guide, canvas, { checkStickers: true, checkGrid: true })
+  assert.deepEqual(result.samples, Array.from({ length: 9 }, () => sticker))
+  assert.deepEqual(result.trusted, [true, true, false, true, true, true, true, true, true])
+  assert.equal(result.hasGrid, false)
+})
+
 test('grid evidence accepts a nine-cell face and rejects a uniform background', () => {
   const size = 90
   const data = new Uint8ClampedArray(size * size * 4)
