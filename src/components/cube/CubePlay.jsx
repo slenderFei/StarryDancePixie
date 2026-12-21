@@ -27,7 +27,7 @@ function createRound() {
   return { faces, history: [] }
 }
 
-export default function CubePlay({ onScan }) {
+export default function CubePlay({ onScan, onLesson }) {
   const [round, setRound] = useState(createRound)
   const [turn, setTurn] = useState(null)
   const [hint, setHint] = useState(null)
@@ -122,7 +122,10 @@ export default function CubePlay({ onScan }) {
           <h1 id="cube-play-title">在线魔方</h1>
           <p className="cube-play-count">已用 <strong>{round.history.length}</strong> 步</p>
         </div>
-        {onScan && <button className="cube-secondary" type="button" onClick={onScan}>扫码复原</button>}
+        <div className="cube-intro-actions">
+          {onLesson && <button className="cube-secondary" type="button" onClick={onLesson}>1 分钟动画</button>}
+          {onScan && <button className="cube-secondary" type="button" onClick={onScan}>扫码复原</button>}
+        </div>
       </header>
       <div className="cube-play-layout">
         <div className="cube-play-board">

@@ -37,7 +37,7 @@ function App() {
     gameState === 'action_success'
   const isArcadePlaying = gameState === 'arcade_playing'
   const isPlaying = isClassicPlaying || isArcadePlaying
-  const isCubeMode = playMode === 'cube' || playMode === 'cube-online'
+  const isCubeMode = playMode === 'cube' || playMode === 'cube-online' || playMode === 'cube-lesson'
   const hideCanvasForArcade =
     isArcadePlaying &&
     (playMode === 'balloon' ||
@@ -166,7 +166,7 @@ function App() {
 
       {isArcadePlaying && isCubeMode && (
         <Suspense fallback={null}>
-          <CubeGame key={playMode} startOnline={playMode === 'cube-online'} />
+          <CubeGame key={playMode} startOnline={playMode === 'cube-online'} startLesson={playMode === 'cube-lesson'} />
         </Suspense>
       )}
 

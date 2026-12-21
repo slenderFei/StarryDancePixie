@@ -1,0 +1,66 @@
+.cube-lesson-screen {
+  margin-top: 18px;
+  overflow: hidden;
+  border: 1px solid var(--cube-line);
+  border-radius: 12px;
+  background: #101927;
+  box-shadow: 0 16px 42px #07130e52;
+}
+
+.cube-lesson-screen video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.cube-lesson-chapters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cube-lesson-chapters button {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--cube-line);
+  border-top: 2px solid var(--chapter-color);
+  border-radius: 8px;
+  background: #20332d;
+  color: var(--cube-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cube-lesson-chapters button:hover { background: #294138; }
+.cube-lesson-chapters button[aria-current] { border-color: var(--chapter-color); background: #294138; }
+.cube-lesson-chapters button > span { display: flex; flex-wrap: wrap; gap: 2px 8px; justify-content: space-between; }
+.cube-lesson-chapters b { font-size: 14px; }
+.cube-lesson-chapters time { color: var(--chapter-color); font: 700 13px ui-monospace, monospace; }
+.cube-lesson-chapters small { color: var(--cube-muted); font-size: 12px; line-height: 1.5; }
+.cube-lesson-references { margin-top: 14px; color: var(--cube-muted); font-size: 13px; }
+.cube-lesson-references summary { width: fit-content; cursor: pointer; }
+.cube-lesson-references ul { display: grid; gap: 6px; margin: 8px 0 0 20px; }
+.cube-lesson-references a { color: var(--cube-accent); }
+.cube-case-guide > p { margin: 12px 0; line-height: 1.7; }
+.cube-lesson-formulas, .cube-case-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cube-lesson-formulas > div, .cube-case-card { padding: 12px; background: #20332d; border: 1px solid var(--cube-line); border-radius: 8px; }
+.cube-lesson-formulas strong, .cube-case-card strong { display: block; color: var(--cube-ink); }
+.cube-lesson-formulas code, .cube-case-card code { display: block; margin-top: 6px; color: #f5de84; font: 600 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.cube-case-section h3 { margin: 16px 0 8px; font-size: 15px; color: var(--cube-ink); }
+.cube-case-card { display: flex; gap: 10px; align-items: start; }
+.cube-case-card p { margin-top: 4px; line-height: 1.45; }
+.cube-case-pattern { width: 54px; flex: 0 0 54px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; background: #0d1715; border-radius: 5px; }
+.cube-case-pattern i { aspect-ratio: 1; background: #40534c; border-radius: 2px; }
+.cube-case-pattern i.yellow { background: #ffd44d; }
+
+@media (max-width: 710px) {
+  .cube-lesson-video .cube-intro { flex-wrap: wrap; }
+  .cube-lesson-screen { margin-top: 12px; }
+  .cube-lesson-chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cube-lesson-chapters button { padding: 10px; }
+  .cube-case-cards { grid-template-columns: 1fr; }
+}

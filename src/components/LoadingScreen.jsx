@@ -97,6 +97,7 @@ function LoadingScreen() {
               <div className="versus-actions">
                 <button type="button" className="mode-sub-btn accent" onClick={() => startGame({ mode: 'cube-online' })}>在线玩</button>
                 <button type="button" className="mode-sub-btn" onClick={() => startGame({ mode: 'cube' })}>实体教学</button>
+                <button type="button" className="mode-sub-btn" onClick={() => startGame({ mode: 'cube-lesson' })}>1 分钟动画</button>
               </div>
             </div>
 

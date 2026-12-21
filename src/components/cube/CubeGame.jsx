@@ -4,6 +4,7 @@ import { CUBE_COLORS, classifyCubeFace, sameCubeFace, verificationFaces } from '
 import { resolveCubeScanOrientation } from '../../utils/cubeScanOrientation'
 import { chooseCubeCheckFace, createCubeLiveCandidates, invertCubeMove, matchCubeObservation } from '../../utils/cubeLiveMatch'
 import CubeCamera from './CubeCamera'
+import CubeLessonVideo from './CubeLessonVideo'
 import CubePlay from './CubePlay'
 import CubeTurn from './CubeTurn'
 import './CubeGame.css'
@@ -66,8 +67,9 @@ function ScanFace({ face, draft, selected, setSelected, setDraft, onSave }) {
   )
 }
 
-export default function CubeGame({ startOnline = false }) {
+export default function CubeGame({ startOnline = false, startLesson = false }) {
   const [online, setOnline] = useState(startOnline)
+  const [showLesson, setShowLesson] = useState(startLesson)
   const [faces, setFaces] = useState({})
   const [lastScanned, setLastScanned] = useState(null)
   const [scanNotice, setScanNotice] = useState('等待魔方入镜')
@@ -328,7 +330,20 @@ export default function CubeGame({ startOnline = false }) {
   const displayAngle = displayMove?.endsWith('2') ? '180°' : '90°'
   const displayDirection = displayMove?.endsWith('2') ? '' : displayMove?.endsWith("'") ? '逆时针 ' : '顺时针 '
 
-  if (online) return <main className="cube-game"><div className="cube-game-content"><CubePlay onScan={() => setOnline(false)} /></div></main>
+  if (showLesson) {
+    return (
+      <main className="cube-game">
+        <div className="cube-game-content">
+          <CubeLessonVideo
+            onPractice={() => { setShowLesson(false); openOnline() }}
+            onScan={() => { setShowLesson(false); setOnline(false) }}
+          />
+        </div>
+      </main>
+    )
+  }
+
+  if (online) return <main className="cube-game"><div className="cube-game-content"><CubePlay onScan={() => setOnline(false)} onLesson={() => setShowLesson(true)} /></div></main>
 
   return (
     <main className="cube-game">
@@ -339,6 +354,8 @@ export default function CubeGame({ startOnline = false }) {
             <h1>{completed ? (plan.moves.length ? '魔方已复原' : '你的魔方已经复原') : plan ? '跟着动画转动' : reviewing ? '核对六面色块' : '采集魔方六面'}</h1>
           </div>
           <div className="cube-intro-actions">
+            <button className="cube-secondary" type="button" disabled={solving}
+              onClick={() => { resetTracking(); setShowLesson(true) }}>1 分钟动画</button>
             {!plan && <button className="cube-secondary" type="button" disabled={solving} onClick={() => generate(true)}>试用示例</button>}
             {plan && <button className="cube-secondary" type="button" onClick={scanAgain}>重新采集</button>}
             <button className="cube-secondary" type="button" disabled={solving} onClick={openOnline}>在线玩</button>
